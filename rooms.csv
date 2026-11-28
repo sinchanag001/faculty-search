@@ -1,0 +1,17 @@
+block,room,floor,floor_source,map_node,teachers_in_room
+Cyber Security Block,308,Second Floor,derived,cyber-308,1
+IT Block,10,(not recorded),-,it-10,10
+IT Block,108,Ground Floor,derived,it-108,1
+IT Block,113,Ground Floor,derived,it-113,11
+IT Block,116,Ground Floor,derived,it-116,4
+IT Block,210,First Floor,derived,it-210,1
+IT Block,211,First Floor,derived,it-211,6
+IT Block,212,First Floor,derived,it-212,2
+IT Block,213,First Floor,derived,it-213,7
+IT Block,214,First Floor,derived,it-214,6
+IT Block,215,First Floor,derived,it-215,1
+IT Block,305,Second Floor,derived,it-305,1
+IT Block,307,Second Floor,derived,it-307,1
+Silver Jubilee Block,12,Lower Ground Floor,pdf,sjb-12,13
+Silver Jubilee Block,116,Ground Floor,pdf,sjb-116,7
+Silver Jubilee Block,215,First Floor,derived,sjb-215,13

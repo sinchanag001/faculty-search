@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Meeting requests · RNSIT CSE</title>
+<style>
+:root{--bg:#f2f4f7;--surface:#fff;--ink:#14202b;--muted:#5b6978;--line:#d9dee5;--accent:#1b5fd0;--free:#0f7a4a;--free-bg:#dff3e8;--class:#8a5a00;--class-bg:#fdecc4;--leave:#a4262c;--leave-bg:#fbe0e1;--idle-bg:#e6e9ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0f161d;--surface:#18222c;--ink:#eef2f6;--muted:#9aa8b6;--line:#2a3744;--accent:#7aa9ff;--free:#6ad6a0;--free-bg:#12382a;--class:#f2c46b;--class-bg:#3d2f0e;--leave:#ff9a9f;--leave-bg:#40181b;--idle-bg:#263240}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) 16px 80px}
+h1{font-size:clamp(24px,5vw,34px);margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:28px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ok{background:var(--free);color:#fff}.no{background:var(--leave-bg);color:var(--leave)}.ghost{background:var(--idle-bg);color:var(--ink)}
+@media (prefers-color-scheme:dark){.ok{color:#0f161d}}
+.card{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--class);border-radius:14px;padding:16px;margin-bottom:12px;display:grid;gap:8px}
+.card.CONFIRMED{border-left-color:var(--free)}.card.DECLINED,.card.CANCELLED{border-left-color:var(--leave);opacity:.8}
+.when{font-weight:800;font-size:18px}.who{font-weight:600}.meta{color:var(--muted);font-size:14px}.meta a{color:var(--accent)}
+.purpose{background:var(--bg);border-radius:8px;padding:8px 12px}
+.reply{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.reply input{flex:1 1 200px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--idle-bg);color:var(--muted)}
+.tag.PENDING{background:var(--class-bg);color:var(--class)}.tag.CONFIRMED{background:var(--free-bg);color:var(--free)}
+.empty{color:var(--muted);padding:8px 2px}#err{color:var(--leave);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Meeting requests</h1>
+  <p class="sub" id="sub">Loading…</p>
+  <div class="bar"><button class="ghost" id="alerts" type="button" hidden>Turn on desktop alerts</button><span id="err" role="alert"></span></div>
+
+  <h2>Waiting for your reply</h2><div id="pending"></div>
+  <h2>Upcoming meetings</h2><div id="upcoming"></div>
+  <h2>Past and declined</h2><div id="past"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// The token lives in the #fragment so it is never sent to the server in the page URL or its logs.
+const token = new URLSearchParams(location.hash.slice(1)).get('t') || '';
+const api = (u, o = {}) => fetch(u, { ...o, headers: { 'content-type': 'application/json', 'x-teacher-token': token }, body: o.body && JSON.stringify(o.body) });
+const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const today = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 10);
+let lastPending = null;
+
+function card(b) {
+  return `<article class="card ${esc(b.status)}" data-id="${b.id}">
+    <div class="when">${esc(dayLabel(b.date))}, ${esc(b.start)} to ${esc(b.end)} <span class="tag ${esc(b.status)}">${esc(b.status)}</span></div>
+    <div class="who">${esc(b.name)}${b.usn ? ' · ' + esc(b.usn) : ''}</div>
+    <div class="meta"><a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.phone ? ' · <a href="tel:' + esc(b.phone) + '">' + esc(b.phone) + '</a>' : ''}</div>
+    <div class="purpose">${esc(b.purpose)}</div>
+    ${b.note ? `<div class="meta">Your note: ${esc(b.note)}</div>` : ''}
+    ${b.status === 'PENDING' ? `<div class="reply"><input type="text" maxlength="300" placeholder="Optional note to the student" aria-label="Note to student">
+      <button class="ok" data-a="confirm">Confirm</button><button class="no" data-a="decline">Decline</button></div>` : ''}
+  </article>`;
+}
+
+async function load() {
+  if (!token) { $('#sub').textContent = 'Open the personal link you were given.'; return; }
+  const [me, bk] = await Promise.all([api('/api/teacher/me'), api('/api/teacher/bookings')]);
+  if (me.status === 401) { $('#sub').textContent = ''; $('#err').textContent = 'This dashboard link is not valid. Ask the department office for yours.'; return; }
+  const m = await me.json(), list = await bk.json(), t = today();
+  $('#title').textContent = m.name;
+  $('#sub').textContent = m.emailsEnabled ? 'Meeting requests from students. You also get an email for each one.' : 'Meeting requests from students. Keep this page open or turn on alerts to be notified.';
+  const pend = list.filter(b => b.status === 'PENDING' && b.date >= t);
+  const up = list.filter(b => b.status === 'CONFIRMED' && b.date >= t);
+  const past = list.filter(b => !pend.includes(b) && !up.includes(b)).reverse();
+  $('#pending').innerHTML = pend.map(card).join('') || '<p class="empty">No requests waiting.</p>';
+  $('#upcoming').innerHTML = up.map(card).join('') || '<p class="empty">Nothing confirmed yet.</p>';
+  $('#past').innerHTML = past.map(card).join('') || '<p class="empty">Nothing here.</p>';
+  document.title = (pend.length ? `(${pend.length}) ` : '') + 'Meeting requests';
+  if (lastPending !== null && pend.length > lastPending && 'Notification' in window && Notification.permission === 'granted') {
+    const n = pend[pend.length - 1]; new Notification('New meeting request', { body: `${n.name} · ${dayLabel(n.date)} ${n.start}: ${n.purpose}` });
+  }
+  lastPending = pend.length;
+  if ('Notification' in window && Notification.permission === 'default') $('#alerts').hidden = false;
+  api('/api/teacher/notifications/read', { method: 'POST' });
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-a]'); if (!btn) return;
+  const c = btn.closest('.card'); btn.disabled = true;
+  const r = await api(`/api/teacher/bookings/${c.dataset.id}/respond`, { method: 'POST', body: { action: btn.dataset.a, note: c.querySelector('input').value } });
+  if (!r.ok) $('#err').textContent = (await r.json()).error || 'Could not save. Try again.'; else $('#err').textContent = '';
+  load();
+});
+$('#alerts').addEventListener('click', async () => { await Notification.requestPermission(); $('#alerts').hidden = true; });
+load(); setInterval(load, 30000);
+</script>
+</body>
+</html>

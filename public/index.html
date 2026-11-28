@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find a teacher · RNSIT CSE</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg:#f2f4f7; --surface:#fff; --ink:#14202b; --muted:#5b6978; --line:#d9dee5; --accent:#1b5fd0;
+  --free:#0f7a4a; --free-bg:#dff3e8; --class:#8a5a00; --class-bg:#fdecc4;
+  --leave:#a4262c; --leave-bg:#fbe0e1; --idle:#4a5563; --idle-bg:#e6e9ee;
+  --plaque:#14202b; --plaque-ink:#f7f3d2; --shadow:0 1px 2px rgba(20,32,43,.06),0 6px 20px rgba(20,32,43,.06);
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#0f161d; --surface:#18222c; --ink:#eef2f6; --muted:#9aa8b6; --line:#2a3744; --accent:#7aa9ff;
+    --free:#6ad6a0; --free-bg:#12382a; --class:#f2c46b; --class-bg:#3d2f0e;
+    --leave:#ff9a9f; --leave-bg:#40181b; --idle:#b4bfcb; --idle-bg:#263240;
+    --plaque:#eef2f6; --plaque-ink:#14202b; --shadow:none;
+  }
+}
+* { box-sizing:border-box; }
+html, body { margin:0; }
+body { background:var(--bg); color:var(--ink); font:400 16px/1.45 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh; }
+main { max-width:1080px; margin:0 auto; padding:clamp(20px,4vw,48px) 20px 80px; }
+h1 { font-size:clamp(28px,6vw,44px); line-height:1.05; font-weight:800; letter-spacing:-.02em; margin:0 0 6px; }
+.sub { color:var(--muted); margin:0 0 24px; }
+
+/* ---------- Search toolbar ---------- */
+.toolbar { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow);
+           display:grid; gap:12px; margin-bottom:8px; }
+.toolbar input[type=search] { width:100%; font:inherit; font-size:18px; padding:13px 16px; border:2px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+.toolbar-row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.at { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:14px; flex-wrap:wrap; margin-left:auto; }
+.at input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+.search-focus:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.linkbtn { background:none; border:0; color:var(--accent); font:inherit; font-size:14px; cursor:pointer; padding:4px; text-decoration:underline; }
+.chip { display:inline-flex; align-items:center; gap:8px; font:inherit; font-weight:600; font-size:15px; padding:8px 14px; border:2px solid var(--line); border-radius:99px; background:var(--bg); color:var(--ink); cursor:pointer; user-select:none; }
+.chip .dot { width:10px; height:10px; border-radius:50%; background:var(--line); }
+.chip[aria-pressed="true"] { background:var(--free-bg); border-color:var(--free); color:var(--free); }
+.chip[aria-pressed="true"] .dot { background:var(--free); }
+.livetag { color:var(--free); font-size:12px; font-weight:800; letter-spacing:.04em; }
+#msg { color:var(--muted); padding:16px 4px 20px; font-size:14px; }
+
+/* ---------- Faculty card ---------- */
+.row { background:var(--surface); border:1px solid var(--line); border-left-width:6px; border-radius:16px; margin-bottom:20px; box-shadow:var(--shadow); overflow:hidden; }
+.row.st-FREE, .row.st-AVAILABLE { border-left-color:var(--free); }
+.row.st-IN_CLASS, .row.st-IN_MEETING, .row.st-ON_BREAK { border-left-color:var(--class); }
+.row.st-ON_LEAVE { border-left-color:var(--leave); }
+.row.st-OFF_HOURS { border-left-color:var(--idle); }
+
+/* Header: photo | name + status + contact */
+.card-head { display:grid; grid-template-columns:132px minmax(0,1fr); gap:22px; padding:22px; align-items:center; border-bottom:1px solid var(--line); }
+.faculty-photo { width:132px; height:168px; border-radius:12px; overflow:hidden; background:var(--idle-bg); position:relative; }
+.faculty-photo img { width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+.faculty-photo.noimg { display:grid; place-items:center; }
+.faculty-photo.noimg::after { content:attr(data-initials); font-size:40px; font-weight:800; color:var(--muted); letter-spacing:.02em; }
+.profile-info h2 { margin:0; font-size:26px; font-weight:800; line-height:1.15; }
+.desig { color:var(--muted); font-size:15px; }
+.pill { display:inline-block; font-weight:600; font-size:13px; padding:4px 12px; border-radius:99px; margin-top:12px; }
+.s-FREE, .s-AVAILABLE { background:var(--free-bg); color:var(--free); }
+.s-IN_CLASS, .s-IN_MEETING, .s-ON_BREAK { background:var(--class-bg); color:var(--class); }
+.s-ON_LEAVE { background:var(--leave-bg); color:var(--leave); }
+.s-OFF_HOURS { background:var(--idle-bg); color:var(--idle); }
+.detail { margin:10px 0 0; }
+.note { color:var(--muted); font-size:14px; margin:4px 0 0; }
+.actions { display:flex; gap:6px 22px; flex-wrap:wrap; margin-top:12px; }
+.contact { font-size:14px; }
+.contact .lbl { color:var(--muted); font-weight:600; }
+.contact .none { color:var(--muted); letter-spacing:.08em; }
+.actions a { color:var(--accent); font-size:14px; word-break:break-all; }
+
+/* Body: availability | locations */
+.card-body { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:20px; padding:22px; }
+.panel-title { margin:0 0 10px; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.avail { display:grid; gap:14px; align-content:start; }
+.freefor { font-size:20px; font-weight:800; margin:0; line-height:1.25; }
+.freefor small { display:block; font-size:13px; font-weight:400; color:var(--muted); margin-top:3px; }
+.slots { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.slots li { display:flex; justify-content:space-between; gap:10px; align-items:baseline; background:var(--bg); border-radius:10px; padding:10px 12px; font-size:15px; }
+.slots .when { font-weight:600; }
+.slots .len { color:var(--muted); font-size:13px; text-align:right; }
+.slots .nowtag { color:var(--free); font-weight:800; font-size:11px; margin-left:8px; letter-spacing:.06em; }
+.best { background:var(--free-bg); color:var(--free); border-radius:10px; padding:12px 14px; font-size:15px; }
+.best b { font-weight:800; }
+.best span { display:block; font-size:13px; opacity:.9; margin-top:2px; }
+.cap { font-size:13px; color:var(--muted); margin:0; }
+
+.places { display:grid; gap:12px; align-content:start; }
+.place { border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; align-items:center; }
+.place h3 { grid-column:1/-1; margin:0; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.place .cap { grid-column:2; }
+.place .navwrap { grid-column:1/-1; }
+.plaque { background:var(--plaque); color:var(--plaque-ink); border-radius:8px; padding:10px 16px; min-width:104px; grid-row:2 / span 2; }
+.plaque b { display:block; font-size:32px; line-height:1; font-weight:800; letter-spacing:-.01em; }
+.plaque span { font-size:12px; opacity:.85; }
+.plaque.none { background:var(--idle-bg); color:var(--idle); }
+.plaque.none b { font-size:15px; font-weight:600; line-height:1.2; }
+button.go { font:inherit; font-weight:600; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; width:100%; }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) button.go { color:#0f161d; } }
+button.go[disabled] { background:var(--idle-bg); color:var(--muted); cursor:not-allowed; }
+
+
+/* ---------- Booking ---------- */
+button.book { font:inherit; font-weight:700; background:var(--free); color:#fff; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; width:100%; }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) button.book { color:#0f161d; } }
+dialog#bkDlg { width:min(520px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--ink); padding:20px; }
+dialog#bkDlg::backdrop { background:rgba(10,18,26,.55); }
+#bkDlg h2 { margin:0 0 4px; font-size:21px; }
+#bkDlg label { display:grid; gap:4px; font-size:13px; font-weight:600; color:var(--muted); }
+#bkDlg input, #bkDlg textarea { font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); width:100%; }
+.bkgrid { display:grid; gap:12px; grid-template-columns:1fr 1fr; margin-top:14px; }
+.bkgrid .wide { grid-column:1/-1; }
+.bkday { margin:10px 0; } .bkrow { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.bkslot { font:inherit; font-weight:600; padding:8px 12px; border:2px solid var(--line); border-radius:99px; background:var(--bg); color:var(--ink); cursor:pointer; }
+.bkslot[aria-pressed="true"] { background:var(--free-bg); border-color:var(--free); color:var(--free); }
+.bkactions { display:flex; gap:10px; margin-top:16px; justify-content:flex-end; }
+.bkactions button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; }
+#bkSend { background:var(--accent); color:#fff; } #bkSend[disabled] { background:var(--idle-bg); color:var(--muted); cursor:not-allowed; }
+#bkClose, #bkClose2 { background:var(--idle-bg); color:var(--ink); }
+#bkMsg { color:var(--leave); font-weight:600; font-size:14px; min-height:1.2em; margin-top:8px; }
+.bklen { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--muted); margin-top:10px; }
+@media (max-width:560px) { .bkgrid { grid-template-columns:1fr; } }
+
+/* ---------- Responsive ---------- */
+@media (max-width:820px) {
+  .card-body { grid-template-columns:1fr; }
+}
+@media (max-width:560px) {
+  main { padding:18px 12px 50px; }
+  .card-head { grid-template-columns:88px minmax(0,1fr); gap:14px; padding:16px; align-items:start; }
+  .faculty-photo { width:88px; height:112px; }
+  .faculty-photo.noimg::after { font-size:28px; }
+  .profile-info h2 { font-size:20px; }
+  .card-body { padding:16px; }
+  .at { margin-left:0; }
+  .slots li { flex-direction:column; gap:2px; }
+  .slots .len { text-align:left; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+  <h1>Where is the teacher?</h1>
+  <p class="sub">Search by name. You’ll see if they’re free, how long for, when to visit, and where to go.</p>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="e.g. Sampada, Vinutha, Hemanth" autocomplete="off" aria-label="Teacher name" autofocus>
+    <div class="toolbar-row">
+      <button class="chip" id="freeOnly" type="button" aria-pressed="false"><span class="dot"></span>Free right now</button>
+      <div class="at">
+        <label for="at">Check at</label>
+        <input id="at" type="datetime-local">
+        <button class="linkbtn" id="now" type="button">Use current time</button>
+        <span class="livetag" id="liveTag" title="Following the current time, updates every minute">● live</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="msg" role="status" aria-live="polite">Type at least two letters to search, or tap “Free right now”.</div>
+  <div id="results"></div>
+
+</main>
+
+<dialog id="bkDlg" aria-labelledby="bkTitle">
+  <div id="bkForm">
+    <h2 id="bkTitle">Book a meeting</h2>
+    <p class="cap">Only times when the teacher has no class, leave or break are shown.</p>
+    <div class="bklen">Meeting length:
+      <button type="button" class="bkslot" data-len="15" aria-pressed="true">15 min</button>
+      <button type="button" class="bkslot" data-len="30" aria-pressed="false">30 min</button></div>
+    <div id="bkSlots" aria-live="polite"></div>
+    <div class="bkgrid">
+      <label>Your name<input id="bkName" autocomplete="name" maxlength="80"></label>
+      <label>USN (optional)<input id="bkUsn" maxlength="20"></label>
+      <label>Email<input id="bkEmail" type="email" autocomplete="email" maxlength="120"></label>
+      <label>Phone (optional)<input id="bkPhone" type="tel" autocomplete="tel" maxlength="20"></label>
+      <label class="wide">Reason for the meeting<textarea id="bkPurpose" rows="2" maxlength="300" placeholder="e.g. Project guidance, doubts in DS"></textarea></label>
+    </div>
+    <div id="bkMsg" role="alert"></div>
+    <div class="bkactions"><button type="button" id="bkClose">Cancel</button><button type="button" id="bkSend" disabled>Send request</button></div>
+  </div>
+  <div id="bkDone" hidden>
+    <h2>Request sent</h2><p id="bkDoneText"></p>
+    <div class="bkactions"><button type="button" id="bkClose2">Done</button></div>
+  </div>
+</dialog>
+
+<script>
+const API = '/api/teachers/find';
+const PHOTO_URL = t => `/images/faculty/${t.id}.png`;   // one photo per teacher id; falls back to initials if the file is missing
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hhmm = s => (s || '').slice(-5);
+
+const LABEL = { FREE:'Free now', AVAILABLE:'Available', IN_CLASS:'In class', IN_MEETING:'In a meeting',
+                ON_BREAK:'On a break', ON_LEAVE:'On leave', OFF_HOURS:'Outside college hours' };
+
+const initials = name => String(name || '').replace(/\b(dr|mr|mrs|ms|prof)\.?\s/gi, '').split(/\s+/).filter(Boolean)
+                          .slice(0, 2).map(w => w[0].toUpperCase()).join('');
+
+function detail(t) {
+  switch (t.status) {
+    case 'IN_CLASS':   return `Teaching ${esc(t.currentClass)} until ${hhmm(t.until)}.`;
+    case 'IN_MEETING': return `In a meeting until ${hhmm(t.until)}.`;
+    case 'ON_LEAVE':   return `On leave until ${hhmm(t.until)}.`;
+    case 'ON_BREAK':   return 'Tea or lunch break.';
+    case 'OFF_HOURS':  return 'Classes run Monday to Friday, 9:20 am to 4:50 pm.';
+    default:           return 'No class scheduled right now.';
+  }
+}
+
+function plaque(l, emptyText) {
+  if (l && l.room != null) {
+    return `<div class="plaque"><b>${esc(l.room)}</b><span>${esc(l.block)}${l.floor ? ', ' + esc(l.floor) : ''}</span></div>`;
+  }
+  return `<div class="plaque none"><b>${esc(emptyText)}</b></div>`;
+}
+
+function currentCaption(t) {
+  switch (t.locationSource) {
+    case 'class_room_map':        return 'Scheduled classroom or lab.';
+    case 'availability_override': return 'Location set by the teacher or office.';
+    case 'cabin':                 return 'Suggested, not confirmed. They may be elsewhere.';
+    default:                      return t.locationNote || 'Location unknown.';
+  }
+}
+
+function navButton(kind, loc, label) {
+  const node = loc && loc.mapNode;
+  const onMap = node && (!window.CampusMap?.hasNode || window.CampusMap.hasNode(node));
+  return `<div class="navwrap"><button class="go" data-kind="${kind}" ${onMap ? '' : 'disabled'}>${label}</button>` +
+         (loc && loc.room != null && !onMap ? `<p class="cap" style="margin-top:6px">This room isn’t on the 3D map yet.</p>` : '') + `</div>`;
+}
+
+const dur = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+const noClassWord = t => t.availability.hasTimetable ? '' : ' No timetable on record for this teacher, so this may be inaccurate.';
+
+function availPanel(t) {
+  const a = t.availability;
+  if (!a) return '';
+
+  let head;
+  if (a.freeNow) head = `<p class="freefor">Free for the next ${dur(a.remainingMinutes)}<small>Until ${esc(a.freeUntil)}, no classes in that time.${noClassWord(t)}</small></p>`;
+  else if (a.onBreakNow) head = `<p class="freefor">On a tea or lunch break<small>Break time isn’t counted as free time.${noClassWord(t)}</small></p>`;
+  else head = `<p class="freefor">Not free right now<small>See the next free slots below.${noClassWord(t)}</small></p>`;
+
+  const slots = a.nextSlots.length
+    ? `<ul class="slots">${a.nextSlots.map(s => `
+        <li>
+          <span><span class="when">${esc(s.day)}, ${esc(s.start)} to ${esc(s.end)}</span>${s.isNow ? '<span class="nowtag">NOW</span>' : ''}</span>
+          <span class="len">${dur(s.minutes)}${s.breakMinutes ? ' (incl. ' + s.breakMinutes + ' min break)' : ''}</span>
+        </li>`).join('')}</ul>`
+    : '<p class="cap">No free slots in the next 7 days.</p>';
+
+  const best = a.bestTime
+    ? `<div class="best">Best time to visit: <b>${esc(a.bestTime.day)} at ${esc(a.bestTime.visitAt)}</b><span>${esc(a.bestTime.reason)}.</span></div>`
+    : '';
+
+  return `<section class="avail" aria-label="Availability">
+    <h3 class="panel-title">Availability</h3>
+    ${head}
+    <div><h3 class="panel-title">Next free slots</h3>${slots}</div>
+    ${best}
+    <button class="book" type="button">Book a meeting</button>
+  </section>`;
+}
+
+function render(data) {
+  $('#results').innerHTML = data.results.map((t, i) => `
+    <article class="row st-${esc(t.status)}" data-i="${i}">
+
+      <div class="card-head">
+        <div class="faculty-photo" data-initials="${esc(initials(t.name))}">
+          <img src="${esc(PHOTO_URL(t))}" alt="Photo of ${esc(t.name)}" loading="lazy"
+               onerror="this.parentElement.classList.add('noimg'); this.remove();">
+        </div>
+        <div class="profile-info">
+          <h2>${esc(t.name)}</h2>
+          <div class="desig">${esc(t.designation)}</div>
+          <span class="pill s-${esc(t.status)}">${LABEL[t.status] || esc(t.status)}</span>
+          <p class="detail">${detail(t)}</p>
+          ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+          <div class="actions">
+            <span class="contact"><span class="lbl">Phone number:</span> ${t.mobile ? `<a href="tel:${esc(t.mobile)}">${esc(t.mobile)}</a>` : '<span class="none">-------</span>'}</span>
+            <span class="contact"><span class="lbl">Email:</span> ${t.email ? `<a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : '<span class="none">-------</span>'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        ${availPanel(t)}
+        <div class="places">
+          <section class="place">
+            <h3>Permanent cabin</h3>
+            ${plaque(t.cabin.assigned ? t.cabin : null, t.cabin.label || 'Cabin not assigned')}
+            <p class="cap">${t.cabin.assigned ? 'Their desk.Please raise a request if not present' + (t.cabin.floor ? '' : ' Floor not recorded.') : 'No cabin on record.'}</p>
+            ${navButton('cabin', t.cabin.assigned ? t.cabin : null, 'Navigate to Cabin')}
+          </section>
+          <section class="place">
+            <h3>Right now</h3>
+            ${plaque(t.currentLocation, t.locationNote || 'Unknown')}
+            <p class="cap">${esc(currentCaption(t))}</p>
+            ${navButton('current', t.currentLocation, 'Navigate to Current Location')}
+          </section>
+        </div>
+      </div>
+
+    </article>`).join('');
+
+  $('#msg').textContent = data.results.length
+    ? `${data.results.length} ${data.freeNowOnly ? 'free' : 'found'}, checked for ${data.at}.${data.freeNowOnly ? ' Longest free time first.' : ''}`
+    : `Nobody${$('#q').value.trim() ? ' matching that name' : ''} is free at ${data.at}.`;
+
+  document.querySelectorAll('button.go').forEach(b => b.onclick = () => {
+    const t = data.results[b.closest('.row').dataset.i];
+    navigate(b.dataset.kind === 'cabin' ? t.cabin : t.currentLocation, b.dataset.kind, t);
+  });
+  document.querySelectorAll('button.book').forEach(b => b.onclick = () => openBooking(data.results[b.closest('.row').dataset.i]));
+}
+
+// ---- Booking dialog ----
+let bk = null;
+const KEEP = ['bkName', 'bkUsn', 'bkEmail', 'bkPhone'];
+function openBooking(t) {
+  bk = { t, len: 15, pick: null };
+  $('#bkTitle').textContent = `Book a meeting with ${t.name}`;
+  $('#bkMsg').textContent = ''; $('#bkDone').hidden = true; $('#bkForm').hidden = false; $('#bkPurpose').value = '';
+  try { const saved = JSON.parse(localStorage.getItem('bkStudent') || '{}'); KEEP.forEach(id => { $('#' + id).value = saved[id] || ''; }); } catch (e) {}
+  setLen(15);
+  $('#bkDlg').showModal();
+}
+function setLen(len) {
+  bk.len = len;
+  document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.len) === len));
+  loadSlots();
+}
+async function loadSlots() {
+  bk.pick = null; $('#bkSend').disabled = true; $('#bkSlots').innerHTML = '<p class="cap">Loading free times…</p>';
+  try {
+    const d = await (await fetch(`/api/teachers/${bk.t.id}/slots?len=${bk.len}`)).json();
+    $('#bkSlots').innerHTML = d.days.length ? d.days.map(day => `<div class="bkday"><b>${esc(day.day)}</b><div class="bkrow">${
+      day.starts.map(x => `<button type="button" class="bkslot" data-date="${esc(day.date)}" data-start="${esc(x.start)}" aria-pressed="false">${esc(x.start)}</button>`).join('')}</div></div>`).join('')
+      : '<p class="cap">No bookable times in the next 7 days. Try a shorter meeting or check again later.</p>';
+  } catch (e) { $('#bkSlots').innerHTML = '<p class="cap">Couldn’t load times. Check the server is running.</p>'; }
+}
+$('#bkSlots').addEventListener('click', e => {
+  const b = e.target.closest('button[data-start]'); if (!b) return;
+  document.querySelectorAll('#bkSlots button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  bk.pick = { date: b.dataset.date, start: b.dataset.start }; $('#bkSend').disabled = false;
+});
+document.querySelectorAll('[data-len]').forEach(b => b.addEventListener('click', () => setLen(Number(b.dataset.len))));
+$('#bkClose').onclick = $('#bkClose2').onclick = () => $('#bkDlg').close();
+$('#bkSend').addEventListener('click', async () => {
+  if (!bk.pick) return;
+  $('#bkSend').disabled = true; $('#bkMsg').textContent = '';
+  const body = { facultyId: bk.t.id, ...bk.pick, len: bk.len, studentName: $('#bkName').value, usn: $('#bkUsn').value,
+                 email: $('#bkEmail').value, phone: $('#bkPhone').value, purpose: $('#bkPurpose').value };
+  try {
+    const r = await fetch('/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) { $('#bkMsg').textContent = d.error || 'Could not send the request.'; if (r.status === 409) loadSlots(); else $('#bkSend').disabled = false; return; }
+    try { localStorage.setItem('bkStudent', JSON.stringify(Object.fromEntries(KEEP.map(id => [id, $('#' + id).value])))); } catch (e) {}
+    $('#bkForm').hidden = true; $('#bkDone').hidden = false;
+    $('#bkDoneText').textContent = `${d.teacher} has been notified about your request for ${d.date}, ${d.start} to ${d.end} (reference #${d.bookingId}). ` +
+      (d.emailsEnabled ? 'You’ll get an email when they confirm or decline.' : 'They’ll confirm or decline on their dashboard. Email replies aren’t switched on yet, so check back with them or the department office.');
+  } catch (e) { $('#bkMsg').textContent = 'Couldn’t reach the server. Try again.'; $('#bkSend').disabled = false; }
+});
+
+// ---- Bridge to the 3D campus model ----
+function navigate(loc, target, teacher) {
+  if (!loc || !loc.mapNode) return;
+  const detail = { mapNode: loc.mapNode, target, location: loc, teacherId: teacher.id, teacherName: teacher.name };
+  window.dispatchEvent(new CustomEvent('campus:navigate', { detail }));
+  if (window.parent !== window) window.parent.postMessage({ type: 'campus:navigate', ...detail }, '*');
+  window.CampusMap?.navigateTo?.(loc.mapNode);
+}
+
+// ---- Search ----
+let timer, ctrl;
+async function search() {
+  const q = $('#q').value.trim();
+  const freeOnly = $('#freeOnly').getAttribute('aria-pressed') === 'true';
+  if (q.length < 2 && !freeOnly) {
+    $('#results').innerHTML = '';
+    $('#msg').textContent = 'Type at least two letters to search, or tap “Free right now”.';
+    return;
+  }
+  ctrl?.abort(); ctrl = new AbortController();
+  if (live) $('#at').value = istNow();
+  const at = live ? '' : $('#at').value;   // empty = server uses the real current IST time
+  const url = `${API}?q=${encodeURIComponent(q.length < 2 ? '' : q)}${at ? '&at=' + encodeURIComponent(at) : ''}${freeOnly ? '&freeNow=1' : ''}`;
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (r.status === 404) { $('#results').innerHTML = ''; $('#msg').textContent = `No teacher matches “${q}”. Check the spelling or try the surname.`; return; }
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    $('#results').innerHTML = '';
+    $('#msg').textContent = 'Couldn’t reach the server. Make sure node server.js is running.';
+  }
+}
+$('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+// ---- Current time (India Standard Time, same clock the server uses) ----
+const istNow = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 16).replace(' ', 'T');
+let live = true;
+function setLive(on) {
+  live = on;
+  $('#liveTag').hidden = !on;
+  if (on) $('#at').value = istNow();
+}
+setLive(true);
+
+$('#at').addEventListener('change', () => { setLive(!$('#at').value); search(); });   // picking a time stops live mode; clearing it restarts it
+$('#now').addEventListener('click', () => { setLive(true); search(); });
+setInterval(() => { if (live) { $('#at').value = istNow(); if ($('#results').children.length) search(); } }, 60000);
+$('#freeOnly').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', on);
+  search();
+});
+</script>
+</body>
+</html>
